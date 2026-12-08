@@ -2,9 +2,9 @@
 # AWS EBS Builder (Amazon Linux / Ubuntu)
 # ==============================================================================
 source "amazon-ebs" "builder" {
-  region        = var.aws_region
-  instance_type = var.aws_instance_type
-  ami_name      = local.image_name
+  region          = var.aws_region
+  instance_type   = var.aws_instance_type
+  ami_name        = local.image_name
   ami_description = "Production Hardened Golden Image (${var.security_compliance_level}) built from ${var.base_os}"
 
   # Source Base AMI Search (Ubuntu 22.04 LTS official Canonical image)
@@ -53,10 +53,10 @@ source "amazon-ebs" "builder" {
   ami_users   = var.aws_ami_users
 
   # 180-day deprecation policy by default
-  deprecation_time = timeadd(timestamp(), "4320h")
+  deprecate_at = timeadd(timestamp(), "4320h")
 
   # Standardized Tagging
-  tags        = local.standard_tags
+  tags = local.standard_tags
   snapshot_tags = merge(local.standard_tags, {
     SnapshotOf = local.image_name
   })
@@ -71,23 +71,36 @@ source "googlecompute" "builder" {
   machine_type = var.gcp_machine_type
 
   # Source Base OS Image (Ubuntu 22.04 LTS)
-  source_image_family  = "ubuntu-2204-lts"
+  source_image_family     = "ubuntu-2204-lts"
   source_image_project_id = ["ubuntu-os-cloud"]
 
   # Target Golden Image Attributes
   image_name        = lower(replace(local.image_name, ".", "-"))
   image_description = "Production Hardened Golden Image (${var.security_compliance_level}) built from ${var.base_os}"
-  image_family      = "golden-${var.base_os}"
+  image_family      = lower(replace("golden-${var.base_os}", ".", "-"))
 
   # Network
   network    = var.gcp_network
   subnetwork = var.gcp_subnetwork != "" ? var.gcp_subnetwork : null
 
   # Storage & CMEK Disk Encryption
-  disk_size              = 20
-  disk_type              = "pd-balanced"
-  kms_key                = var.gcp_cmek_key != "" ? var.gcp_cmek_key : null
+  disk_size               = 20
+  disk_type               = "pd-balanced"
   image_storage_locations = var.gcp_image_storage_locations
+
+  dynamic "image_encryption_key" {
+    for_each = var.gcp_cmek_key != "" ? [1] : []
+    content {
+      kms_key_name = var.gcp_cmek_key
+    }
+  }
+
+  dynamic "disk_encryption_key" {
+    for_each = var.gcp_cmek_key != "" ? [1] : []
+    content {
+      kms_key_name = var.gcp_cmek_key
+    }
+  }
 
   # Shielded VM Security Configuration (vTPM, Secure Boot, Integrity Monitoring)
   enable_secure_boot          = true
@@ -106,14 +119,13 @@ source "googlecompute" "builder" {
 # Azure ARM Builder
 # ==============================================================================
 source "azure-arm" "builder" {
-  # Azure Authentication is handled dynamically via OIDC or Service Principal
-  subscription_id = var.azure_subscription_id
+  # Azure Authentication via Azure CLI session (local `az login` or GitHub Actions `azure/login@v2` OIDC)
+  use_azure_cli_auth = true
 
   # Build VM Location & Sizing
-  location                          = var.azure_location
-  temp_resource_group_name          = "rg-packer-temp-${local.build_timestamp}"
-  build_resource_group_name         = var.azure_resource_group
-  vm_size                           = var.azure_vm_size
+  location                 = var.azure_location
+  temp_resource_group_name = "rg-packer-temp-${local.build_timestamp}"
+  vm_size                  = var.azure_vm_size
 
   # Base Image: Ubuntu 22.04 LTS Canonical
   os_type         = "Linux"
@@ -122,30 +134,32 @@ source "azure-arm" "builder" {
   image_sku       = "22_04-lts-gen2"
   image_version   = "latest"
 
-  # Target Managed Image
-  managed_image_name                = local.image_name
-  managed_image_resource_group_name = var.azure_resource_group
+  # Target Managed Image (only when NOT publishing directly to Compute Gallery,
+  # since Azure Managed Images do not support Trusted Launch SecureBoot / vTPM)
+  managed_image_name                = var.azure_gallery_name == "" ? local.image_name : null
+  managed_image_resource_group_name = var.azure_gallery_name == "" ? var.azure_resource_group : null
 
-  # Target Azure Compute Gallery (Shared Image Gallery) publishing (optional)
+  # Target Azure Compute Gallery (Shared Image Gallery) publishing
   dynamic "shared_image_gallery_destination" {
     for_each = var.azure_gallery_name != "" ? [1] : []
     content {
-      subscription         = var.azure_subscription_id
-      resource_group       = var.azure_resource_group
-      gallery_name         = var.azure_gallery_name
-      image_name           = var.azure_image_definition_name
-      image_version        = var.image_version
-      replication_regions  = [var.azure_location]
+      subscription        = var.azure_subscription_id
+      resource_group      = var.azure_resource_group
+      gallery_name        = var.azure_gallery_name
+      image_name          = var.azure_image_definition_name
+      image_version       = var.image_version
+      replication_regions = [var.azure_location]
     }
   }
 
   # Disk Configuration & Encryption (Customer-Managed Key / DES)
-  os_disk_size_gb              = 30
-  disk_encryption_set_id       = var.azure_disk_encryption_set_id != "" ? var.azure_disk_encryption_set_id : null
+  os_disk_size_gb        = 30
+  disk_encryption_set_id = var.azure_disk_encryption_set_id != "" ? var.azure_disk_encryption_set_id : null
 
-  # Secure Boot & vTPM Support (Gen2)
-  secure_boot_enabled = true
-  vtpm_enabled        = true
+  # Trusted Launch: Secure Boot & vTPM Support (Gen2 Compute Gallery images)
+  security_type       = var.azure_gallery_name != "" ? "TrustedLaunch" : null
+  secure_boot_enabled = var.azure_gallery_name != ""
+  vtpm_enabled        = var.azure_gallery_name != ""
 
   # Standardized Tags
   azure_tags = local.standard_tags
