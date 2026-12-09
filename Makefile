@@ -6,7 +6,11 @@ SHELL := /bin/bash
 PACKER_DIR := packer
 VARS_DIR := $(PACKER_DIR)/vars
 
-.PHONY: help init fmt validate lint test build-aws build-gcp build-azure clean checkov
+.PHONY: help init fmt validate lint test build-aws build-gcp build-azure destroy-dry-run destroy-aws destroy-gcp destroy-azure destroy-all clean checkov
+
+KEEP_LATEST ?= 0
+ORPHANED ?= true
+DESTROY_FLAGS := --keep-latest "$(KEEP_LATEST)" $(if $(filter true,$(ORPHANED)),--include-orphaned-temp,) $(if $(IMAGE_NAME),--image-name "$(IMAGE_NAME)",) $(if $(IMAGE_VERSION),--version "$(IMAGE_VERSION)",) $(if $(filter true,$(CONFIRM)),--yes,)
 
 help: ## Display this help screen
 	@awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z_-]+:.*?## / {printf "\033[36m%-20s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -58,6 +62,21 @@ build-azure: init ## Build Azure Golden Managed Image locally
 		-var-file="$(VARS_DIR)/azure.pkrvars.hcl" \
 		-only="azure-arm.builder" \
 		$(PACKER_DIR)
+
+destroy-dry-run: ## Preview Packer-managed images & temp resources to destroy across all clouds
+	./scripts/destroy-images.sh --cloud all --dry-run $(DESTROY_FLAGS)
+
+destroy-aws: ## Destroy AWS AMIs and backing EBS snapshots (use CONFIRM=true to skip prompt)
+	./scripts/destroy-images.sh --cloud aws $(DESTROY_FLAGS)
+
+destroy-gcp: ## Destroy GCP Compute Engine images (use CONFIRM=true to skip prompt)
+	./scripts/destroy-images.sh --cloud gcp $(DESTROY_FLAGS)
+
+destroy-azure: ## Destroy Azure Compute Gallery versions & Managed Images (use CONFIRM=true to skip prompt)
+	./scripts/destroy-images.sh --cloud azure $(DESTROY_FLAGS)
+
+destroy-all: ## Destroy Packer-managed images across AWS, GCP, and Azure
+	./scripts/destroy-images.sh --cloud all $(DESTROY_FLAGS)
 
 clean: ## Clean up local manifest files and test artifacts
 	@echo "==> Cleaning local build artifacts..."

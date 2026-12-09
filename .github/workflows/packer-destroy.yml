@@ -1,0 +1,230 @@
+name: "Packer Destroy - Multi-Cloud Golden Image Cleanup"
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_cloud:
+        description: "Target cloud platform to clean up"
+        required: true
+        default: "all"
+        type: choice
+        options:
+          - all
+          - aws
+          - gcp
+          - azure
+      mode:
+        description: "Execution mode (use dry-run first to preview deletions)"
+        required: true
+        default: "dry-run"
+        type: choice
+        options:
+          - dry-run
+          - destroy
+      image_name:
+        description: "Optional exact golden image Name filter (blank = all Packer-managed images)"
+        required: false
+        default: ""
+      image_version:
+        description: "Optional semantic version filter (e.g., 1.0.0)"
+        required: false
+        default: ""
+      keep_latest:
+        description: "Number of newest matching images to retain per region/cloud (0 = delete all)"
+        required: true
+        default: "0"
+      include_orphaned_temp:
+        description: "Also delete orphaned temporary Packer VMs, disks, and temp resource groups"
+        required: true
+        default: false
+        type: boolean
+      confirm_destroy:
+        description: "Type DESTROY to confirm permanent deletion (required when mode is 'destroy')"
+        required: false
+        default: ""
+
+permissions:
+  id-token: write   # Mandatory for OIDC Keyless Cloud Authentication
+  contents: read
+
+jobs:
+  guardrail-check:
+    name: "Validate Destroy Guardrails"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify Explicit Confirmation for Destructive Run
+        run: |
+          if [[ "${{ github.event.inputs.mode }}" == "destroy" && "${{ github.event.inputs.confirm_destroy }}" != "DESTROY" ]]; then
+            echo "::error::Destructive run aborted. You must type 'DESTROY' in confirm_destroy when mode=destroy."
+            exit 1
+          fi
+          if ! [[ "${{ github.event.inputs.keep_latest }}" =~ ^[0-9]+$ ]]; then
+            echo "::error::keep_latest must be a non-negative integer."
+            exit 1
+          fi
+          echo "Guardrail validation passed (mode=${{ github.event.inputs.mode }}, target=${{ github.event.inputs.target_cloud }})."
+
+  # ============================================================================
+  # AWS AMI & Backing EBS Snapshot Destroy (OIDC Authenticated)
+  # ============================================================================
+  destroy-aws:
+    name: "Destroy AWS Golden AMIs"
+    needs: guardrail-check
+    if: github.event.inputs.target_cloud == 'all' || github.event.inputs.target_cloud == 'aws'
+    environment: ${{ github.event.inputs.mode == 'destroy' && 'production-destroy' || 'dry-run' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Configure AWS Credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_OIDC_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+          audience: "sts.amazonaws.com"
+          role-session-name: "packer-destroy-${{ github.run_id }}"
+
+      - name: Execute AWS Golden Image Cleanup
+        run: |
+          chmod +x scripts/destroy-images.sh
+          ARGS=(
+            "--cloud" "aws"
+            "--keep-latest" "${{ github.event.inputs.keep_latest }}"
+          )
+          if [[ "${{ github.event.inputs.mode }}" == "dry-run" ]]; then
+            ARGS+=("--dry-run")
+          else
+            ARGS+=("--yes")
+          fi
+          if [[ -n "${{ github.event.inputs.image_name }}" ]]; then
+            ARGS+=("--image-name" "${{ github.event.inputs.image_name }}")
+          fi
+          if [[ -n "${{ github.event.inputs.image_version }}" ]]; then
+            ARGS+=("--version" "${{ github.event.inputs.image_version }}")
+          fi
+          if [[ "${{ github.event.inputs.include_orphaned_temp }}" == "true" ]]; then
+            ARGS+=("--include-orphaned-temp")
+          fi
+          ./scripts/destroy-images.sh "${ARGS[@]}"
+
+  # ============================================================================
+  # GCP Compute Engine Image Destroy (Workload Identity Federation OIDC)
+  # ============================================================================
+  destroy-gcp:
+    name: "Destroy GCP Golden Images"
+    needs: guardrail-check
+    if: github.event.inputs.target_cloud == 'all' || github.event.inputs.target_cloud == 'gcp'
+    environment: ${{ github.event.inputs.mode == 'destroy' && 'production-destroy' || 'dry-run' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud via Workload Identity Federation (OIDC)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+          token_format: "access_token"
+
+      - name: Setup Google Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Execute GCP Golden Image Cleanup
+        run: |
+          chmod +x scripts/destroy-images.sh
+          ARGS=(
+            "--cloud" "gcp"
+            "--gcp-project" "${{ secrets.GCP_PROJECT_ID }}"
+            "--keep-latest" "${{ github.event.inputs.keep_latest }}"
+          )
+          if [[ "${{ github.event.inputs.mode }}" == "dry-run" ]]; then
+            ARGS+=("--dry-run")
+          else
+            ARGS+=("--yes")
+          fi
+          if [[ -n "${{ github.event.inputs.image_name }}" ]]; then
+            ARGS+=("--image-name" "${{ github.event.inputs.image_name }}")
+          fi
+          if [[ -n "${{ github.event.inputs.image_version }}" ]]; then
+            ARGS+=("--version" "${{ github.event.inputs.image_version }}")
+          fi
+          if [[ "${{ github.event.inputs.include_orphaned_temp }}" == "true" ]]; then
+            ARGS+=("--include-orphaned-temp")
+          fi
+          ./scripts/destroy-images.sh "${ARGS[@]}"
+
+  # ============================================================================
+  # Azure Compute Gallery / Managed Image Destroy (OIDC Authenticated)
+  # ============================================================================
+  destroy-azure:
+    name: "Destroy Azure Golden Images"
+    needs: guardrail-check
+    if: github.event.inputs.target_cloud == 'all' || github.event.inputs.target_cloud == 'azure'
+    environment: ${{ github.event.inputs.mode == 'destroy' && 'production-destroy' || 'dry-run' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Log in to Azure with OIDC Federated Credentials
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Execute Azure Golden Image Cleanup
+        run: |
+          chmod +x scripts/destroy-images.sh
+          ARGS=(
+            "--cloud" "azure"
+            "--azure-subscription" "${{ secrets.AZURE_SUBSCRIPTION_ID }}"
+            "--keep-latest" "${{ github.event.inputs.keep_latest }}"
+          )
+          if [[ "${{ github.event.inputs.mode }}" == "dry-run" ]]; then
+            ARGS+=("--dry-run")
+          else
+            ARGS+=("--yes")
+          fi
+          if [[ -n "${{ github.event.inputs.image_name }}" ]]; then
+            ARGS+=("--image-name" "${{ github.event.inputs.image_name }}")
+          fi
+          if [[ -n "${{ github.event.inputs.image_version }}" ]]; then
+            ARGS+=("--version" "${{ github.event.inputs.image_version }}")
+          fi
+          if [[ "${{ github.event.inputs.include_orphaned_temp }}" == "true" ]]; then
+            ARGS+=("--include-orphaned-temp")
+          fi
+          ./scripts/destroy-images.sh "${ARGS[@]}"
+
+  # ============================================================================
+  # Summary Report
+  # ============================================================================
+  destroy-summary:
+    name: "Publish Destroy Summary"
+    needs: [destroy-aws, destroy-gcp, destroy-azure]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Generate GitHub Actions Step Summary
+        run: |
+          cat << 'EOF' >> $GITHUB_STEP_SUMMARY
+          # 🧹 Multi-Cloud Golden Image Destroy Summary
+
+          | Cloud Provider | Job Status |
+          |---|---|
+          | **AWS** | ${{ needs.destroy-aws.result }} |
+          | **GCP** | ${{ needs.destroy-gcp.result }} |
+          | **Azure** | ${{ needs.destroy-azure.result }} |
+
+          ### Execution Parameters
+          - **Mode**: `${{ github.event.inputs.mode }}`
+          - **Target Cloud**: `${{ github.event.inputs.target_cloud }}`
+          - **Image Name Filter**: `${{ github.event.inputs.image_name || 'all' }}`
+          - **Version Filter**: `${{ github.event.inputs.image_version || 'all' }}`
+          - **Keep Latest**: `${{ github.event.inputs.keep_latest }}`
+          - **Clean Orphaned Temp Resources**: `${{ github.event.inputs.include_orphaned_temp }}`
+          - **Triggered By**: `${{ github.actor }}`
+          EOF

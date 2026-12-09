@@ -43,6 +43,7 @@ An enterprise-ready, fully automated **Golden Machine Image Pipeline** supportin
 │   ├── workflows/
 │   │   ├── packer-ci.yml             # PR linting, Packer validate, Checkov security scan
 │   │   ├── packer-build.yml          # Multi-cloud release pipeline with OIDC auth
+│   │   ├── packer-destroy.yml        # Multi-cloud image destroy & retention workflow
 │   │   └── security-schedule.yml     # Weekly automated patching schedule
 │   └── dependabot.yml                # Dependency update policy
 ├── packer/
@@ -68,7 +69,8 @@ An enterprise-ready, fully automated **Golden Machine Image Pipeline** supportin
 ├── scripts/
 │   ├── bootstrap.sh                  # VM bootstrap (Python, Ansible, Goss)
 │   ├── run-goss-tests.sh             # Goss automated compliance runner
-│   └── cleanup.sh                    # Multi-cloud de-provisioning & sanitization
+│   ├── cleanup.sh                    # Multi-cloud de-provisioning & sanitization
+│   └── destroy-images.sh             # Multi-cloud image & snapshot destroy script
 ├── tests/
 │   └── goss/
 │       └── goss.yaml                 # Goss CIS validation test assertions
@@ -117,6 +119,27 @@ make build-gcp
 # Build Azure Managed Image
 make build-azure
 ```
+
+### 3. Destroying Generated Images & Cleaning Up
+Because Packer has no native `destroy` command, use [scripts/destroy-images.sh](scripts/destroy-images.sh) (or the `Makefile` targets) to preview and delete Packer-managed images, AWS backing EBS snapshots, Azure Compute Gallery versions, and orphaned temp resources:
+
+```bash
+# Preview everything that would be deleted across AWS, GCP, and Azure
+make destroy-dry-run
+
+# Destroy images on a specific cloud (prompts for 'DESTROY' confirmation)
+make destroy-aws
+make destroy-gcp
+make destroy-azure
+
+# Destroy across all clouds while keeping the newest 2 images per target
+make destroy-all KEEP_LATEST=2
+
+# Destroy only the exact image(s) in local manifest-*.json files
+./scripts/destroy-images.sh --cloud all --from-manifest --dry-run
+```
+
+In GitHub Actions, run **Actions → Packer Destroy - Multi-Cloud Golden Image Cleanup** (`packer-destroy.yml`) in `dry-run` mode first, then `destroy` mode with `confirm_destroy: DESTROY`.
 
 ---
 
