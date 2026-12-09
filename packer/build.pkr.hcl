@@ -29,8 +29,10 @@ build {
     ]
     group_vars = "${path.root}/../ansible/group_vars"
     extra_arguments = [
-      "--extra-vars",
-      "cloud_provider=${source.type} cis_hardening_enabled=${var.enable_cis_hardening} compliance_level=${var.security_compliance_level} image_version=${var.image_version}"
+      "-e", "cloud_provider=${source.type}",
+      "-e", "cis_hardening_enabled=${var.enable_cis_hardening}",
+      "-e", "compliance_level=${var.security_compliance_level}",
+      "-e", "image_version=${var.image_version}"
     ]
   }
 

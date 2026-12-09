@@ -59,7 +59,7 @@
       APT::Periodic::AutocleanInterval "7";
       APT::Periodic::Unattended-Upgrade "1";
 
-- name: Configure time synchronization with Chrony
+- name: Ensure systemd-timesyncd time synchronization is enabled and running
   ansible.builtin.systemd:
     name: systemd-timesyncd
     enabled: true

@@ -32,19 +32,19 @@
     - { path: '/etc/shadow', group: 'shadow', mode: '0640' }
     - { path: '/etc/gshadow', group: 'shadow', mode: '0640' }
 
-- name: Configure Uncomplicated Firewall (UFW) baseline
+- name: Allow SSH through firewall before enabling UFW
   community.general.ufw:
-    state: enabled
-    policy: deny
-    direction: incoming
+    rule: allow
+    port: "{{ sshd_port | string }}"
+    proto: tcp
 
 - name: Allow outgoing traffic by default
   community.general.ufw:
     policy: allow
     direction: outgoing
 
-- name: Allow SSH through firewall
+- name: Enable Uncomplicated Firewall (UFW) with default-deny incoming policy
   community.general.ufw:
-    rule: allow
-    port: "{{ sshd_port | string }}"
-    proto: tcp
+    state: enabled
+    policy: deny
+    direction: incoming
