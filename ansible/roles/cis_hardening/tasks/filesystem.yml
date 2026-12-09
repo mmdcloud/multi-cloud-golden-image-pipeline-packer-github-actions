@@ -32,6 +32,12 @@
     - { path: '/etc/shadow', group: 'shadow', mode: '0640' }
     - { path: '/etc/gshadow', group: 'shadow', mode: '0640' }
 
+- name: Align UFW sysctl configuration with CIS log_martians requirement
+  ansible.builtin.replace:
+    path: /etc/ufw/sysctl.conf
+    regexp: '^#?(net/ipv4/conf/(?:all|default)/log_martians)=.*$'
+    replace: '\1=1'
+
 - name: Allow SSH through firewall before enabling UFW
   community.general.ufw:
     rule: allow
@@ -48,3 +54,8 @@
     state: enabled
     policy: deny
     direction: incoming
+
+- name: Reload CIS sysctl settings after UFW initialization
+  ansible.builtin.command:
+    cmd: sysctl --system
+  changed_when: false

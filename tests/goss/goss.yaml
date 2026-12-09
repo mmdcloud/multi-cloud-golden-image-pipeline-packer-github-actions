@@ -39,7 +39,7 @@ service:
   cron:
     enabled: true
     running: true
-  systemd-timesyncd:
+  chrony:
     enabled: true
     running: true
 
@@ -67,7 +67,7 @@ file:
     mode: "0600"
     owner: root
     group: root
-    contains:
+    contents:
       - "Protocol 2"
       - "PermitRootLogin no"
       - "PasswordAuthentication no"
@@ -80,7 +80,7 @@ file:
 
   /etc/security/limits.d/10-disable-core-dumps.conf:
     exists: true
-    contains:
+    contents:
       - "* hard core 0"
 
   /etc/sysctl.d/99-cis-hardening.conf:

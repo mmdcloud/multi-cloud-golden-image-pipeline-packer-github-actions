@@ -77,7 +77,7 @@ Before any image is packaged:
 1. Goss executes in-memory assertion tests against the active instance.
 2. Verifies:
    - All CIS sysctl parameters are active in `/proc/sys`.
-   - Security services (`auditd`, `ufw`, `systemd-timesyncd`) are running.
+   - Security services (`auditd`, `ufw`, `chrony`) are running.
    - Legacy packages (`telnet`, `rsh`, `talk`, `nis`) are completely absent.
    - SSH configuration satisfies strict cryptographic constraints.
 3. If ANY assertion fails, Packer terminates the build process with code 1 and **deletes the temporary machine**, guaranteeing defective or vulnerable images are never published.

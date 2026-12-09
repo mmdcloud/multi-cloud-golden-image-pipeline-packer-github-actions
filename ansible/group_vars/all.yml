@@ -44,6 +44,7 @@ base_packages:
   - audispd-plugins
   - unattended-upgrades
   - update-notifier-common
+  - chrony
   - libpam-pwquality
   - fail2ban
   - net-tools
