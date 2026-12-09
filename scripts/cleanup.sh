@@ -31,6 +31,8 @@ case "${BUILDER_TYPE:-}" in
         ;;
     *amazon*)
         echo "==> [AWS] Cleaning AWS SSM & EC2 credentials cache..."
+        systemctl stop snap.amazon-ssm-agent.amazon-ssm-agent.service 2>/dev/null || true
+        systemctl stop amazon-ssm-agent 2>/dev/null || true
         rm -rf /var/lib/amazon/ssm/* 2>/dev/null || true
         ;;
 esac

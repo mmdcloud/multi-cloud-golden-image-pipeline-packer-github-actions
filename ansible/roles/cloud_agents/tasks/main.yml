@@ -7,27 +7,44 @@
 - name: AWS-specific agent installation
   when: cloud_provider is search("amazon")
   block:
-    - name: Download AWS Systems Manager (SSM) Agent
-      ansible.builtin.get_url:
-        url: "https://s3.amazonaws.com/ec2-downloads-windows/SSMAgent/latest/debian_amd64/amazon-ssm-agent.deb"
-        dest: "/tmp/amazon-ssm-agent.deb"
-        mode: '0644'
+    - name: Check if AWS SSM Agent is already installed via Snap
+      ansible.builtin.command:
+        cmd: snap list amazon-ssm-agent
+      register: ssm_snap_check
+      failed_when: false
+      changed_when: false
 
-    - name: Install AWS SSM Agent
-      ansible.builtin.apt:
-        deb: "/tmp/amazon-ssm-agent.deb"
-        state: present
-
-    - name: Enable Amazon SSM Agent service
+    - name: Ensure Snap-based AWS SSM Agent service is enabled and running
+      when: ssm_snap_check.rc == 0
       ansible.builtin.systemd:
-        name: amazon-ssm-agent
+        name: snap.amazon-ssm-agent.amazon-ssm-agent.service
         enabled: true
         state: started
 
-    - name: Remove temporary SSM installer
-      ansible.builtin.file:
-        path: "/tmp/amazon-ssm-agent.deb"
-        state: absent
+    - name: Install AWS SSM Agent via deb when Snap package is absent
+      when: ssm_snap_check.rc != 0
+      block:
+        - name: Download AWS Systems Manager (SSM) Agent
+          ansible.builtin.get_url:
+            url: "https://s3.amazonaws.com/ec2-downloads-windows/SSMAgent/latest/debian_amd64/amazon-ssm-agent.deb"
+            dest: "/tmp/amazon-ssm-agent.deb"
+            mode: '0644'
+
+        - name: Install AWS SSM Agent
+          ansible.builtin.apt:
+            deb: "/tmp/amazon-ssm-agent.deb"
+            state: present
+
+        - name: Enable Amazon SSM Agent service
+          ansible.builtin.systemd:
+            name: amazon-ssm-agent
+            enabled: true
+            state: started
+
+        - name: Remove temporary SSM installer
+          ansible.builtin.file:
+            path: "/tmp/amazon-ssm-agent.deb"
+            state: absent
 
 - name: GCP-specific agent installation
   when: cloud_provider is search("googlecompute")
