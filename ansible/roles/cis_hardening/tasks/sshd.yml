@@ -32,7 +32,7 @@
       PermitRootLogin {{ sshd_permit_root_login }}
       StrictModes yes
       MaxAuthTries {{ sshd_max_auth_tries }}
-      MaxSessions 4
+      MaxSessions 2
       MaxStartups 10:30:60
 
       PubkeyAuthentication yes
@@ -53,6 +53,11 @@
       ClientAliveCountMax {{ sshd_client_alive_count_max }}
       UsePAM yes
       TCPKeepAlive no
+      Compression no
+      PermitTunnel no
+      GatewayPorts no
+      UseDNS no
+      PrintLastLog yes
 
       # Logging
       LogLevel VERBOSE

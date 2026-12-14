@@ -13,7 +13,7 @@ The configuration implements recommendations aligned with:
 
 ---
 
-## 2. Kernel & Network Stack Controls (`/etc/sysctl.d/99-cis-hardening.conf`)
+## 2. Kernel & Network Stack Controls (`/etc/sysctl.d/99-zzz-cis-hardening.conf`)
 
 | Parameter | Value | Security Impact | CIS Recommendation |
 |---|---|---|---|

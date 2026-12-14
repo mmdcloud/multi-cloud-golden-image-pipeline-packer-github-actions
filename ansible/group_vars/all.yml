@@ -32,6 +32,10 @@ password_max_class_repeat: 4
 password_remember: 5
 faillock_deny: 5
 faillock_unlock_time: 900
+password_min_days: 1
+password_max_days: 365
+password_warn_age: 7
+sha_crypt_min_rounds: 10000
 
 # Base Packages to Install
 base_packages:
@@ -46,6 +50,9 @@ base_packages:
   - update-notifier-common
   - chrony
   - libpam-pwquality
+  - libpam-tmpdir
+  - debsums
+  - aide
   - fail2ban
   - net-tools
   - iotop
@@ -59,3 +66,4 @@ legacy_packages_to_remove:
   - talk
   - nis
   - xinetd
+  - apport

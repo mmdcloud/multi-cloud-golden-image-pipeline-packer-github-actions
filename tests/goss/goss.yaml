@@ -28,6 +28,16 @@ kernel-param:
     value: "1"
   fs.suid_dumpable:
     value: "0"
+  fs.protected_fifos:
+    value: "2"
+  fs.protected_regular:
+    value: "2"
+  kernel.perf_event_paranoid:
+    value: "3"
+  kernel.sysrq:
+    value: "0"
+  dev.tty.ldisc_autoload:
+    value: "0"
 
 # Critical security services verification
 service:
@@ -42,6 +52,9 @@ service:
   chrony:
     enabled: true
     running: true
+  fail2ban:
+    enabled: true
+    running: true
 
 # Verification that insecure legacy services are NOT installed or running
 package:
@@ -51,6 +64,14 @@ package:
     installed: true
   ufw:
     installed: true
+  libpam-tmpdir:
+    installed: true
+  debsums:
+    installed: true
+  aide:
+    installed: true
+  fail2ban:
+    installed: true
   telnet:
     installed: false
   rsh-client:
@@ -58,6 +79,8 @@ package:
   talk:
     installed: false
   nis:
+    installed: false
+  apport:
     installed: false
 
 # SSH Server Configuration verification (sshd_config)
@@ -74,6 +97,8 @@ file:
       - "PermitEmptyPasswords no"
       - "X11Forwarding no"
       - "MaxAuthTries 3"
+      - "MaxSessions 2"
+      - "Compression no"
       - "ClientAliveInterval 300"
       - "ClientAliveCountMax 2"
       - "Ciphers chacha20-poly1305@openssh.com,aes256-gcm@openssh.com,aes128-gcm@openssh.com"
@@ -83,9 +108,34 @@ file:
     contents:
       - "* hard core 0"
 
-  /etc/sysctl.d/99-cis-hardening.conf:
+  /etc/sysctl.d/99-zzz-cis-hardening.conf:
     exists: true
     mode: "0644"
+    owner: root
+
+  /etc/modprobe.d/cis-blacklist.conf:
+    exists: true
+    mode: "0644"
+    owner: root
+    contents:
+      - "blacklist usb-storage"
+      - "blacklist dccp"
+
+  /etc/issue:
+    exists: true
+    mode: "0644"
+    contents:
+      - "Authorized uses only."
+
+  /etc/issue.net:
+    exists: true
+    mode: "0644"
+    contents:
+      - "Authorized uses only."
+
+  /etc/crontab:
+    exists: true
+    mode: "0600"
     owner: root
 
 # Password policy and PAM verification

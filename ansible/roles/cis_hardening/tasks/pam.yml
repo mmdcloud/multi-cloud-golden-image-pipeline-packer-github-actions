@@ -37,3 +37,14 @@
       unlock_time = {{ faillock_unlock_time }}
       even_deny_root
       root_unlock_time = 900
+
+- name: Configure password aging and hashing rounds in /etc/login.defs (CIS 5.4)
+  ansible.builtin.lineinfile:
+    path: /etc/login.defs
+    regexp: "^#?\\s*{{ item.key }}\\b"
+    line: "{{ item.key }}\t{{ item.value }}"
+  loop:
+    - { key: 'PASS_MAX_DAYS', value: '{{ password_max_days }}' }
+    - { key: 'PASS_MIN_DAYS', value: '{{ password_min_days }}' }
+    - { key: 'PASS_WARN_AGE', value: '{{ password_warn_age }}' }
+    - { key: 'SHA_CRYPT_MIN_ROUNDS', value: '{{ sha_crypt_min_rounds }}' }
