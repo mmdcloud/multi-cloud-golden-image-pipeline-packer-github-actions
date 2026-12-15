@@ -70,6 +70,8 @@ package:
     installed: true
   aide:
     installed: true
+  aide-common:
+    installed: true
   fail2ban:
     installed: true
   telnet:
@@ -121,17 +123,20 @@ file:
       - "blacklist usb-storage"
       - "blacklist dccp"
 
+  /etc/aide/aide.conf:
+    exists: true
+
   /etc/issue:
     exists: true
     mode: "0644"
     contents:
-      - "Authorized uses only."
+      - "Unauthorized access to this system is prohibited."
 
   /etc/issue.net:
     exists: true
     mode: "0644"
     contents:
-      - "Authorized uses only."
+      - "Unauthorized access to this system is prohibited."
 
   /etc/crontab:
     exists: true

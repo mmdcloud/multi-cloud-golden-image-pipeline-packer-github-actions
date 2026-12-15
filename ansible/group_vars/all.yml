@@ -53,6 +53,7 @@ base_packages:
   - libpam-tmpdir
   - debsums
   - aide
+  - aide-common
   - fail2ban
   - net-tools
   - iotop

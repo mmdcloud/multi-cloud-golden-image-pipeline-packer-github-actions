@@ -53,7 +53,9 @@
     group: root
     mode: '0644'
     content: |
-      Authorized uses only. All activity may be monitored and reported.
+      Unauthorized access to this system is prohibited. All activity may be
+      monitored and reported. Disconnect immediately if you are not an
+      authorized user.
   loop:
     - /etc/issue
     - /etc/issue.net
@@ -79,13 +81,13 @@
       install udf /bin/false
       blacklist udf
       # Disable uncommon network protocols
-      install dccp /bin/false
+      install dccp /bin/true
       blacklist dccp
-      install sctp /bin/false
+      install sctp /bin/true
       blacklist sctp
-      install rds /bin/false
+      install rds /bin/true
       blacklist rds
-      install tipc /bin/false
+      install tipc /bin/true
       blacklist tipc
       # Disable USB mass storage in cloud VMs
       install usb-storage /bin/false
