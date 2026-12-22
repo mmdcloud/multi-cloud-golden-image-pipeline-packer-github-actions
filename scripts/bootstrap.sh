@@ -7,7 +7,13 @@ set -euo pipefail
 
 echo "==> [Bootstrap] Starting system initialization on builder: ${BUILDER_TYPE:-unknown}..."
 
-# Wait for apt lock release (especially on cloud instances running cloud-init)
+# Wait for cloud-init to complete before modifying apt sources or packages
+if command -v cloud-init &>/dev/null; then
+    echo "==> [Bootstrap] Waiting for cloud-init to finish..."
+    cloud-init status --wait || true
+fi
+
+# Wait for apt lock release (especially on cloud instances running unattended-upgrades)
 echo "==> [Bootstrap] Waiting for apt locks to release..."
 while fuser /var/lib/dpkg/lock-frontend >/dev/null 2>&1 || fuser /var/lib/apt/lists/lock >/dev/null 2>&1; do
     echo "Waiting for other package management processes to finish..."
@@ -34,6 +40,11 @@ apt-get install -y --no-install-recommends \
     python3-apt \
     unzip \
     jq
+
+# Ensure Ubuntu 'universe' repository is enabled (required for ansible, fail2ban, aide, debsums)
+echo "==> [Bootstrap] Enabling universe repository and refreshing apt cache..."
+add-apt-repository -y universe
+apt-get update -y
 
 # Install Ansible locally for running local provisioners
 echo "==> [Bootstrap] Installing Ansible..."
