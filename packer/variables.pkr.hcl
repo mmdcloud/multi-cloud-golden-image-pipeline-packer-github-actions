@@ -135,6 +135,24 @@ variable "gcp_subnetwork" {
   default     = ""
 }
 
+variable "gcp_omit_external_ip" {
+  type        = bool
+  description = "Disable external/public IP assignment on the temporary GCP build instance"
+  default     = false
+}
+
+variable "gcp_use_internal_ip" {
+  type        = bool
+  description = "Use internal IP to connect to the GCP build instance (required when omit_external_ip is true)"
+  default     = false
+}
+
+variable "gcp_use_iap" {
+  type        = bool
+  description = "Tunnel SSH over Google Cloud Identity-Aware Proxy (IAP) for private build instances"
+  default     = false
+}
+
 variable "gcp_cmek_key" {
   type        = string
   description = "Customer-Managed Encryption Key (CMEK) resource string for GCP disk encryption"

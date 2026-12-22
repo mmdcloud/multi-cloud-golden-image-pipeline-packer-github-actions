@@ -79,9 +79,12 @@ source "googlecompute" "builder" {
   image_description = "Production Hardened Golden Image (${var.security_compliance_level}) built from ${var.base_os}"
   image_family      = lower(replace("golden-${var.base_os}", ".", "-"))
 
-  # Network
-  network    = var.gcp_network
-  subnetwork = var.gcp_subnetwork != "" ? var.gcp_subnetwork : null
+  # Network (Uses ephemeral public IP by default; set gcp_omit_external_ip/gcp_use_internal_ip/gcp_use_iap = true for private builds)
+  network          = var.gcp_network
+  subnetwork       = var.gcp_subnetwork != "" ? var.gcp_subnetwork : null
+  omit_external_ip = var.gcp_omit_external_ip
+  use_internal_ip  = var.gcp_use_internal_ip
+  use_iap          = var.gcp_use_iap
 
   # Storage & CMEK Disk Encryption
   disk_size               = 20
