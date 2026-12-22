@@ -25,6 +25,8 @@ jobs:
   lint-and-validate:
     name: "Validate Packer & IaC Configurations"
     runs-on: ubuntu-latest
+    env:
+      PACKER_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
@@ -33,6 +35,12 @@ jobs:
         uses: hashicorp/setup-packer@v3
         with:
           version: "1.10.3"
+
+      - name: Cache Packer Plugins
+        uses: actions/cache@v4
+        with:
+          path: ~/.config/packer/plugins
+          key: packer-plugins-${{ runner.os }}-${{ hashFiles('packer/versions.pkr.hcl') }}
 
       - name: Check Packer Formatting (packer fmt)
         id: fmt

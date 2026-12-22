@@ -49,6 +49,8 @@ jobs:
   pre-flight:
     name: "Pre-Flight Validation"
     runs-on: ubuntu-latest
+    env:
+      PACKER_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
@@ -57,6 +59,12 @@ jobs:
         uses: hashicorp/setup-packer@v3
         with:
           version: ${{ env.PACKER_VERSION }}
+
+      - name: Cache Packer Plugins
+        uses: actions/cache@v4
+        with:
+          path: ~/.config/packer/plugins
+          key: packer-plugins-${{ runner.os }}-${{ hashFiles('packer/versions.pkr.hcl') }}
 
       - name: Initialize & Validate Configurations
         run: |
@@ -73,6 +81,8 @@ jobs:
     needs: pre-flight
     if: github.event_name == 'push' || github.event.inputs.target_cloud == 'all' || github.event.inputs.target_cloud == 'aws'
     runs-on: ubuntu-latest
+    env:
+      PACKER_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     outputs:
       ami_id: ${{ steps.extract-output.outputs.ami_id }}
     steps:
@@ -83,6 +93,12 @@ jobs:
         uses: hashicorp/setup-packer@v3
         with:
           version: ${{ env.PACKER_VERSION }}
+
+      - name: Cache Packer Plugins
+        uses: actions/cache@v4
+        with:
+          path: ~/.config/packer/plugins
+          key: packer-plugins-${{ runner.os }}-${{ hashFiles('packer/versions.pkr.hcl') }}
 
       - name: Configure AWS Credentials using OIDC (Zero static credentials)
         uses: aws-actions/configure-aws-credentials@v4
@@ -133,6 +149,8 @@ jobs:
     needs: pre-flight
     if: github.event_name == 'push' || github.event.inputs.target_cloud == 'all' || github.event.inputs.target_cloud == 'gcp'
     runs-on: ubuntu-latest
+    env:
+      PACKER_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     outputs:
       image_name: ${{ steps.extract-output.outputs.image_name }}
     steps:
@@ -143,6 +161,12 @@ jobs:
         uses: hashicorp/setup-packer@v3
         with:
           version: ${{ env.PACKER_VERSION }}
+
+      - name: Cache Packer Plugins
+        uses: actions/cache@v4
+        with:
+          path: ~/.config/packer/plugins
+          key: packer-plugins-${{ runner.os }}-${{ hashFiles('packer/versions.pkr.hcl') }}
 
       - name: Authenticate to Google Cloud via Workload Identity Federation (OIDC)
         uses: google-github-actions/auth@v2
@@ -196,6 +220,8 @@ jobs:
     needs: pre-flight
     if: github.event_name == 'push' || github.event.inputs.target_cloud == 'all' || github.event.inputs.target_cloud == 'azure'
     runs-on: ubuntu-latest
+    env:
+      PACKER_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     outputs:
       image_id: ${{ steps.extract-output.outputs.image_id }}
     steps:
@@ -206,6 +232,12 @@ jobs:
         uses: hashicorp/setup-packer@v3
         with:
           version: ${{ env.PACKER_VERSION }}
+
+      - name: Cache Packer Plugins
+        uses: actions/cache@v4
+        with:
+          path: ~/.config/packer/plugins
+          key: packer-plugins-${{ runner.os }}-${{ hashFiles('packer/versions.pkr.hcl') }}
 
       - name: Log in to Azure with OIDC Federated Credentials
         uses: azure/login@v2
