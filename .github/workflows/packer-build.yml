@@ -246,6 +246,38 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
+      - name: Ensure Azure Resource Group & Compute Gallery Exist
+        run: |
+          parse_hcl() {
+            awk -v k="$1" '$0 ~ "^[[:space:]]*" k "[[:space:]]*=" { sub(/^[^=]*=[[:space:]]*"/, "", $0); sub(/".*$/, "", $0); print $0; exit }' packer/vars/azure.pkrvars.hcl
+          }
+          AZ_RG=$(parse_hcl azure_resource_group)
+          AZ_LOC=$(parse_hcl azure_location)
+          AZ_GAL=$(parse_hcl azure_gallery_name)
+          AZ_DEF=$(parse_hcl azure_image_definition_name)
+
+          az group show --name "${AZ_RG}" >/dev/null 2>&1 || \
+            az group create --name "${AZ_RG}" --location "${AZ_LOC}" >/dev/null
+
+          if [[ -n "${AZ_GAL}" ]]; then
+            az sig show --resource-group "${AZ_RG}" --gallery-name "${AZ_GAL}" >/dev/null 2>&1 || \
+              az sig create --resource-group "${AZ_RG}" --gallery-name "${AZ_GAL}" --location "${AZ_LOC}" >/dev/null
+
+            az sig image-definition show --resource-group "${AZ_RG}" --gallery-name "${AZ_GAL}" --gallery-image-definition "${AZ_DEF}" >/dev/null 2>&1 || \
+              az sig image-definition create \
+                --resource-group "${AZ_RG}" \
+                --location "${AZ_LOC}" \
+                --gallery-name "${AZ_GAL}" \
+                --gallery-image-definition "${AZ_DEF}" \
+                --publisher "GoldenImagePipeline" \
+                --offer "UbuntuServerHardened" \
+                --sku "22_04-lts-gen2" \
+                --os-type Linux \
+                --os-state Generalized \
+                --hyper-v-generation V2 \
+                --features SecurityType=TrustedLaunch >/dev/null
+          fi
+
       - name: Initialize Packer Plugins
         run: packer init packer/versions.pkr.hcl
 

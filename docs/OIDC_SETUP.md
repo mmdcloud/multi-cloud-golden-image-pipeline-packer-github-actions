@@ -125,11 +125,12 @@ az ad app federated-credential create --id "${APPLICATION_CLIENT_ID}" --paramete
 ```
 
 ### Step 3.3: Assign Role Permissions
+Assign `Contributor` at subscription scope so Packer can create/delete its temporary build resource group (`rg-packer-temp-*`) and publish to `rg-golden-images-prod`:
 ```bash
 az role assignment create \
     --role "Contributor" \
     --assignee "${APPLICATION_CLIENT_ID}" \
-    --scope "/subscriptions/<AZURE_SUBSCRIPTION_ID>/resourceGroups/rg-golden-images-prod"
+    --scope "/subscriptions/<AZURE_SUBSCRIPTION_ID>"
 ```
 
 ### Step 3.4: Configure GitHub Repository Secrets
