@@ -61,7 +61,7 @@ jobs:
           version: ${{ env.PACKER_VERSION }}
 
       - name: Cache Packer Plugins
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.config/packer/plugins
           key: packer-plugins-${{ runner.os }}-${{ hashFiles('packer/versions.pkr.hcl') }}
@@ -95,7 +95,7 @@ jobs:
           version: ${{ env.PACKER_VERSION }}
 
       - name: Cache Packer Plugins
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.config/packer/plugins
           key: packer-plugins-${{ runner.os }}-${{ hashFiles('packer/versions.pkr.hcl') }}
@@ -163,7 +163,7 @@ jobs:
           version: ${{ env.PACKER_VERSION }}
 
       - name: Cache Packer Plugins
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.config/packer/plugins
           key: packer-plugins-${{ runner.os }}-${{ hashFiles('packer/versions.pkr.hcl') }}
@@ -234,7 +234,7 @@ jobs:
           version: ${{ env.PACKER_VERSION }}
 
       - name: Cache Packer Plugins
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.config/packer/plugins
           key: packer-plugins-${{ runner.os }}-${{ hashFiles('packer/versions.pkr.hcl') }}
